@@ -25,12 +25,12 @@ ditto -x -k "$arm64_archive" "$temp_directory/arm64"
 intel_binary="$temp_directory/intel/MAImg.app/Contents/MacOS/MAImg"
 arm64_binary="$temp_directory/arm64/MAImg.app/Contents/MacOS/MAImg"
 bundle="$temp_directory/staging/MAImg.app"
-lipo -verify_arch x86_64 "$intel_binary"
-lipo -verify_arch arm64 "$arm64_binary"
+lipo "$intel_binary" -verify_arch x86_64
+lipo "$arm64_binary" -verify_arch arm64
 ditto "$temp_directory/arm64/MAImg.app" "$bundle"
 lipo -create "$intel_binary" "$arm64_binary" -output "$bundle/Contents/MacOS/MAImg"
 chmod +x "$bundle/Contents/MacOS/MAImg"
-lipo -verify_arch x86_64 arm64 "$bundle/Contents/MacOS/MAImg"
+lipo "$bundle/Contents/MacOS/MAImg" -verify_arch x86_64 arm64
 plutil -lint "$bundle/Contents/Info.plist"
 
 if [[ -n "$sign_identity" ]]; then
