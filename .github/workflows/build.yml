@@ -225,12 +225,14 @@ jobs:
             -v "$PWD:/workspace" -w /workspace \
             -e GOTOOLCHAIN="go$GO_VERSION" -e ARCH_TARGET "$ARCH_IMAGE" \
             bash -ec '
+              desktop_deps=(gtk4 webkitgtk-6.0 libx11 xdg-utils)
               if [[ "$ARCH_TARGET" == aarch64 ]]; then
                 pacman-key --init
                 pacman-key --populate archlinuxarm
-                pacman -Syu --noconfirm --needed base-devel go nodejs npm gtk4 webkitgtk-6.0
+                # The imported ARM image cannot apply Landlock under the runner container policy.
+                pacman -Syu --disable-sandbox-filesystem --noconfirm --needed base-devel go nodejs npm "${desktop_deps[@]}"
               else
-                pacman -Syu --noconfirm --needed go nodejs-lts-krypton npm gtk4 webkitgtk-6.0
+                pacman -Syu --noconfirm --needed go nodejs-lts-krypton npm "${desktop_deps[@]}"
               fi
               npm ci --prefix frontend --no-audit
               npm run build --prefix frontend
