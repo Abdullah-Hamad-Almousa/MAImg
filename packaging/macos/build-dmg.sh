@@ -50,5 +50,16 @@ if [[ -n "$sign_identity" ]]; then
   xcrun stapler staple "$image"
   xcrun stapler validate "$image"
 fi
-hdiutil verify "$image"
+# The runner can briefly hold the new image open after creation.
+for attempt in 1 2 3 4; do
+  if verification=$(LC_ALL=C hdiutil verify "$image" 2>&1); then
+    printf '%s\n' "$verification"
+    break
+  fi
+  printf '%s\n' "$verification" >&2
+  if [[ $attempt == 4 || "$verification" != *"Resource temporarily unavailable"* ]]; then
+    exit 1
+  fi
+  sleep "$((attempt * 2))"
+done
 mv "$image" "$output_directory/MAImg-macos-universal.dmg"
