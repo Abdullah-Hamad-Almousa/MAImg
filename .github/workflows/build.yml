@@ -142,3 +142,42 @@ jobs:
           name: MAImg-freebsd-amd64
           path: bin/MAImg-freebsd-amd64.tar.gz
           if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    needs: [desktop, arch, freebsd]
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check release version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          version=$(cat VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$RELEASE_TAG" = "v$version"
+      - name: Download and prepare release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --pattern 'MAImg-*' --dir artifacts
+          mkdir release
+          cp artifacts/MAImg-linux-amd64/*.deb release/
+          chmod +x artifacts/MAImg-linux-amd64/MAImg
+          tar -C artifacts/MAImg-linux-amd64 -czf release/MAImg-linux-amd64.tar.gz MAImg LICENSE THIRD_PARTY_NOTICES.txt
+          (cd artifacts/MAImg-windows-amd64 && zip -q ../../release/MAImg-windows-amd64.zip MAImg.exe LICENSE THIRD_PARTY_NOTICES.txt)
+          cp artifacts/MAImg-macos-arm64/MAImg.app.zip release/MAImg-macos-arm64.zip
+          cp artifacts/MAImg-macos-amd64/MAImg.app.zip release/MAImg-macos-amd64.zip
+          cp artifacts/MAImg-arch-amd64/*.tar.gz artifacts/MAImg-freebsd-amd64/*.tar.gz release/
+          (cd release && sha256sum * > SHA256SUMS.txt)
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: gh release create "$RELEASE_TAG" release/* --verify-tag --title "MAImg $RELEASE_TAG" --generate-notes

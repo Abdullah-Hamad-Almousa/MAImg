@@ -1,5 +1,9 @@
 # MAImg
 
+[![Release](https://img.shields.io/github/v/release/Abdullah-Hamad-Almousa/MAImg)](https://github.com/Abdullah-Hamad-Almousa/MAImg/releases/latest)
+[![Build status](https://github.com/Abdullah-Hamad-Almousa/MAImg/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/Abdullah-Hamad-Almousa/MAImg/actions/workflows/build.yml)
+[![Downloads](https://img.shields.io/github/downloads/Abdullah-Hamad-Almousa/MAImg/total)](https://github.com/Abdullah-Hamad-Almousa/MAImg/releases)
+
 MAImg is an offline desktop editor for cropping animated GIFs and covering details. It also opens JPEG and PNG files. Images are processed locally.
 
 Open **About** in the toolbar for app information and the [ModelAI website](https://www.modelai.website/).
@@ -40,7 +44,16 @@ npm run check --prefix frontend
 
 ## Builds on GitHub
 
-A push runs the GitHub Actions build on Ubuntu, Windows, macOS, Arch Linux, and FreeBSD. Successful jobs upload a Debian package, a Windows executable, macOS app bundles, and Arch Linux and FreeBSD binary archives. Download them from the workflow run under **Actions**. GitHub releases and website downloads are published separately. See [VERSION](VERSION) for the app version used in About and package metadata.
+A push runs the GitHub Actions build on Ubuntu, Windows, macOS, Arch Linux, and FreeBSD. Successful jobs upload a Debian package, a Windows executable, macOS app bundles, and Arch Linux and FreeBSD binary archives. Download them from the workflow run under **Actions**.
+
+To publish a GitHub release, update [VERSION](VERSION), commit the changes, and push a matching version tag. For version 0.1.0:
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+After every platform build succeeds, the workflow publishes a GitHub release containing the packages and SHA-256 checksums. The tag must match `VERSION`. Website downloads are managed separately.
 
 ## License
 
