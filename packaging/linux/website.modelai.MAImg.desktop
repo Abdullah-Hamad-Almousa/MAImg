@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=MAImg
+Comment=Crop images and animated GIFs
+Icon=website.modelai.MAImg
+Exec=maiimg
+Terminal=false
+Categories=Graphics;2DGraphics;

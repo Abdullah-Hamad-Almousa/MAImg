@@ -1,0 +1,18 @@
+name: Feature request
+description: Suggest an improvement to MAImg.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task and where the current workflow gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested change
+      description: Describe how you would like the app to work. Include formats or platforms if relevant.
+    validations:
+      required: true

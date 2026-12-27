@@ -1,0 +1,144 @@
+name: Build MAImg
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: '1.27.5'
+  NODE_VERSION: '24'
+
+jobs:
+  desktop:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-amd64
+            runner: ubuntu-24.04
+          - target: windows-amd64
+            runner: windows-2025
+          - target: macos-arm64
+            runner: macos-15
+          - target: macos-amd64
+            runner: macos-15-intel
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install Linux desktop libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev pkg-config
+      - name: Build and check Svelte
+        run: |
+          npm ci --prefix frontend --no-audit
+          npm run check --prefix frontend
+          npm run build --prefix frontend
+      - name: Test Go
+        run: go test ./...
+      - name: Build Linux and macOS
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p bin
+          go build -tags production -trimpath -o bin/MAImg .
+      - name: Build Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir -p bin
+          go build -tags production -trimpath -ldflags '-H windowsgui' -o bin/MAImg.exe .
+      - name: Create Linux package
+        if: runner.os == 'Linux'
+        run: bash packaging/linux/build-deb.sh bin/MAImg bin
+      - name: Bundle macOS application
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p bin/MAImg.app/Contents/{MacOS,Resources}
+          mv bin/MAImg bin/MAImg.app/Contents/MacOS/
+          cp packaging/macos/Info.plist bin/MAImg.app/Contents/
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(cat VERSION)" bin/MAImg.app/Contents/Info.plist
+          cp LICENSE THIRD_PARTY_NOTICES.txt bin/MAImg.app/Contents/Resources/
+          ditto -c -k --keepParent bin/MAImg.app bin/MAImg.app.zip
+          rm -r bin/MAImg.app
+      - name: Include license and notices with desktop artifacts
+        shell: bash
+        run: cp LICENSE THIRD_PARTY_NOTICES.txt bin/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: MAImg-${{ matrix.target }}
+          path: bin/*
+          if-no-files-found: error
+
+  arch:
+    name: Arch Linux amd64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build in Arch Linux
+        run: |
+          docker run --rm --pull always \
+            -v "$PWD:/workspace" -w /workspace \
+            -e GOTOOLCHAIN="go$GO_VERSION" archlinux:base-devel \
+            bash -ec '
+              pacman -Syu --noconfirm --needed go nodejs-lts-krypton npm gtk4 webkitgtk-6.0
+              npm ci --prefix frontend --no-audit
+              npm run build --prefix frontend
+              mkdir -p bin
+              go test ./...
+              go build -buildvcs=false -tags production -trimpath -o bin/MAImg .
+              cp LICENSE THIRD_PARTY_NOTICES.txt bin/
+              tar -C bin -czf bin/MAImg-arch-amd64.tar.gz MAImg LICENSE THIRD_PARTY_NOTICES.txt
+            '
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: MAImg-arch-amd64
+          path: bin/MAImg-arch-amd64.tar.gz
+          if-no-files-found: error
+
+  freebsd:
+    name: FreeBSD 15.1 amd64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build in FreeBSD VM
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
+        with:
+          release: '15.1'
+          prepare: pkg install -y go node24 npm-node24 pkgconf gtk4 webkit2-gtk_60
+          run: |
+            export GOTOOLCHAIN=go1.27.5
+            npm ci --prefix frontend --no-audit
+            npm run build --prefix frontend
+            mkdir -p bin
+            go test ./...
+            go build -buildvcs=false -tags production -trimpath -o bin/MAImg .
+            cp LICENSE THIRD_PARTY_NOTICES.txt bin/
+            tar -C bin -czf bin/MAImg-freebsd-amd64.tar.gz MAImg LICENSE THIRD_PARTY_NOTICES.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: MAImg-freebsd-amd64
+          path: bin/MAImg-freebsd-amd64.tar.gz
+          if-no-files-found: error

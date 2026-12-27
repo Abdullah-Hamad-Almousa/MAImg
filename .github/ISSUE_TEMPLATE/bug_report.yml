@@ -1,0 +1,38 @@
+name: Bug report
+description: Report a problem with MAImg.
+title: "[Bug] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: MAImg version
+      description: Open About in MAImg to find the version.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and architecture
+      placeholder: "Zorin OS 18.2, x86-64"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include the file format and the crop, cover, or export settings if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+      description: Include any error text shown by MAImg.
+    validations:
+      required: true
+  - type: textarea
+    id: samples
+    attributes:
+      label: Sample files or screenshots
+      description: Use a shareable sample with no private details if a file is needed to reproduce the issue.
