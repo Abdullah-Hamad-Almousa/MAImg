@@ -1,0 +1,18 @@
+pkgname=maiimg
+pkgver=${MAIIMG_VERSION:?Run build-arch.sh to stage the package inputs}
+pkgrel=1
+pkgdesc='Offline cropper for images and animated GIFs'
+arch=('x86_64' 'aarch64')
+url='https://www.modelai.website/'
+license=('custom:All Rights Reserved')
+depends=('gtk4' 'webkitgtk-6.0' 'libx11' 'xdg-utils')
+options=('!strip' '!debug')
+
+package() {
+  local input="$startdir"
+  install -Dm0755 "$input/maiimg" "$pkgdir/usr/bin/maiimg"
+  install -Dm0644 "$input/website.modelai.MAImg.desktop" "$pkgdir/usr/share/applications/website.modelai.MAImg.desktop"
+  install -Dm0644 "$input/website.modelai.MAImg.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/website.modelai.MAImg.png"
+  install -Dm0644 "$input/LICENSE" "$pkgdir/usr/share/licenses/maiimg/LICENSE"
+  install -Dm0644 "$input/THIRD_PARTY_NOTICES.txt" "$pkgdir/usr/share/licenses/maiimg/THIRD_PARTY_NOTICES.txt"
+}

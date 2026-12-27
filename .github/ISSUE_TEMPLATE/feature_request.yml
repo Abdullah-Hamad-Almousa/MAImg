@@ -1,5 +1,5 @@
-name: Feature request
-description: Suggest an improvement to MAImg.
+name: Recommend a feature
+description: Recommend a new feature or improvement for MAImg.
 title: "[Feature] "
 body:
   - type: textarea
@@ -16,3 +16,8 @@ body:
       description: Describe how you would like the app to work. Include formats or platforms if relevant.
     validations:
       required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example or current workaround
+      description: Share a concrete example of when you would use the feature or how you do the task today.

@@ -53,13 +53,13 @@ func (h *wailsHost) SaveImage(name, format string) (string, error) {
 	}).PromptForSingleSelection()
 }
 
-func run(assets fs.FS) error {
+func run(assets fs.FS, version string) error {
 	logo, err := fs.ReadFile(assets, "maiimg-logo.png")
 	if err != nil {
 		return err
 	}
 	host := &wailsHost{}
-	service := desktop.NewService(host)
+	service := desktop.NewService(host, version)
 	app := application.New(application.Options{
 		Name:        "MAImg",
 		Description: "Offline GIF and image editor",

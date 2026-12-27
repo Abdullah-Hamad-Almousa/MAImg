@@ -16,18 +16,28 @@ jobs:
   desktop:
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
           - target: linux-amd64
+            arch: amd64
             runner: ubuntu-24.04
+          - target: linux-arm64
+            arch: arm64
+            runner: ubuntu-24.04-arm
           - target: windows-amd64
+            arch: amd64
             runner: windows-2025
+          - target: windows-arm64
+            arch: arm64
+            runner: windows-11-arm
           - target: macos-arm64
+            arch: arm64
             runner: macos-15
           - target: macos-amd64
+            arch: amd64
             runner: macos-15-intel
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -60,13 +70,43 @@ jobs:
           go build -tags production -trimpath -o bin/MAImg .
       - name: Build Windows
         if: runner.os == 'Windows'
-        shell: bash
+        env:
+          GOARCH: ${{ matrix.arch }}
+          CGO_ENABLED: '0'
         run: |
-          mkdir -p bin
+          New-Item -ItemType Directory -Force bin | Out-Null
           go build -tags production -trimpath -ldflags '-H windowsgui' -o bin/MAImg.exe .
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        run: ./packaging/windows/build-installer.ps1 -Architecture ${{ matrix.arch }} -Binary bin/MAImg.exe -OutputDirectory bin
+      - name: Test Windows setup and removal
+        if: runner.os == 'Windows'
+        run: |
+          $installDir = Join-Path $env:RUNNER_TEMP 'MAImg-setup-test'
+          $setup = 'bin/MAImg-windows-${{ matrix.arch }}-setup.exe'
+          $install = Start-Process $setup -ArgumentList "/S /D=$installDir" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Installer exit code: $($install.ExitCode)" }
+          $expected = Get-FileHash bin/MAImg.exe
+          $installed = Get-FileHash (Join-Path $installDir 'MAImg.exe')
+          if ($installed.Hash -ne $expected.Hash) { throw 'Installed executable differs from the build.' }
+          $uninstall = Start-Process (Join-Path $installDir 'uninstall.exe') -ArgumentList '/S' -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0 -or (Test-Path (Join-Path $installDir 'MAImg.exe'))) {
+              throw 'MAImg was not removed.'
+          }
       - name: Create Linux package
         if: runner.os == 'Linux'
-        run: bash packaging/linux/build-deb.sh bin/MAImg bin
+        run: |
+          bash packaging/linux/build-deb.sh bin/MAImg bin
+          [[ "$(dpkg-deb -f bin/*.deb Architecture)" == '${{ matrix.arch }}' ]]
+      - name: Create AppImage and Flatpak
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y patchelf squashfs-tools flatpak
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          go build -tags gtkhost,production -trimpath -o "$RUNNER_TEMP/MAImg-gtk" .
+          bash packaging/linux/build-appimage.sh "$RUNNER_TEMP/MAImg-gtk" bin
+          bash packaging/linux/build-flatpak.sh "$RUNNER_TEMP/MAImg-gtk" bin
       - name: Bundle macOS application
         if: runner.os == 'macOS'
         run: |
@@ -86,33 +126,134 @@ jobs:
           path: bin/*
           if-no-files-found: error
 
-  arch:
-    name: Arch Linux amd64
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
+  macos-dmg:
+    name: macOS Universal disk image
+    needs: desktop
+    runs-on: macos-15
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Build in Arch Linux
+      - name: Create Universal disk image
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          docker run --rm --pull always \
+          gh run download "$GITHUB_RUN_ID" -n MAImg-macos-amd64 -n MAImg-macos-arm64 --dir artifacts
+          bash packaging/macos/build-dmg.sh artifacts/MAImg-macos-amd64/MAImg.app.zip artifacts/MAImg-macos-arm64/MAImg.app.zip bin
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: MAImg-macos-universal
+          path: bin/MAImg-macos-universal.dmg
+          if-no-files-found: error
+
+  rpm:
+    name: Fedora RPM (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    container: fedora:44
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Install Fedora desktop and packaging libraries
+        run: dnf install -y gcc git gtk4-devel webkitgtk6.0-devel pkgconf-pkg-config rpm-build tar gzip
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build and package MAImg in Fedora
+        run: |
+          npm ci --prefix frontend --no-audit
+          npm run build --prefix frontend
+          mkdir -p bin
+          go test ./...
+          go build -buildvcs=false -tags production -trimpath -o bin/MAImg .
+          bash packaging/linux/build-rpm.sh bin/MAImg bin
+          rpm -qp --qf '%{ARCH}\n' bin/*.rpm | grep -Fx '${{ matrix.arch }}'
+          dnf install -y ./bin/*.rpm
+          test -x /usr/bin/maiimg
+          dnf remove -y maiimg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: MAImg-rpm-${{ matrix.arch }}
+          path: bin/*.rpm
+          if-no-files-found: error
+
+  arch:
+    name: Arch Linux (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+            image: archlinux:base-devel
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            image: maiimg/archlinuxarm:local
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Import official Arch Linux ARM root filesystem
+        if: matrix.arch == 'aarch64'
+        run: bash packaging/linux/import-arch-arm.sh
+      - name: Build in Arch Linux
+        env:
+          ARCH_IMAGE: ${{ matrix.image }}
+          ARCH_TARGET: ${{ matrix.arch }}
+        run: |
+          docker run --rm \
             -v "$PWD:/workspace" -w /workspace \
-            -e GOTOOLCHAIN="go$GO_VERSION" archlinux:base-devel \
+            -e GOTOOLCHAIN="go$GO_VERSION" -e ARCH_TARGET "$ARCH_IMAGE" \
             bash -ec '
-              pacman -Syu --noconfirm --needed go nodejs-lts-krypton npm gtk4 webkitgtk-6.0
+              if [[ "$ARCH_TARGET" == aarch64 ]]; then
+                pacman-key --init
+                pacman-key --populate archlinuxarm
+                pacman -Syu --noconfirm --needed base-devel go nodejs npm gtk4 webkitgtk-6.0
+              else
+                pacman -Syu --noconfirm --needed go nodejs-lts-krypton npm gtk4 webkitgtk-6.0
+              fi
               npm ci --prefix frontend --no-audit
               npm run build --prefix frontend
               mkdir -p bin
               go test ./...
               go build -buildvcs=false -tags production -trimpath -o bin/MAImg .
-              cp LICENSE THIRD_PARTY_NOTICES.txt bin/
-              tar -C bin -czf bin/MAImg-arch-amd64.tar.gz MAImg LICENSE THIRD_PARTY_NOTICES.txt
+              if [[ "$ARCH_TARGET" == x86_64 ]]; then
+                cp LICENSE THIRD_PARTY_NOTICES.txt bin/
+                tar -C bin -czf bin/MAImg-arch-amd64.tar.gz MAImg LICENSE THIRD_PARTY_NOTICES.txt
+              fi
+              useradd -m builder
+              chown builder bin
+              runuser -u builder -- bash packaging/linux/build-arch.sh bin/MAImg bin
+              pacman -U --noconfirm bin/*.pkg.tar.zst
+              test -x /usr/bin/maiimg
+              pacman -R --noconfirm maiimg
             '
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: MAImg-arch-amd64
-          path: bin/MAImg-arch-amd64.tar.gz
+          name: MAImg-arch-${{ matrix.arch }}
+          path: |
+            bin/*.tar.gz
+            bin/*.pkg.tar.zst
           if-no-files-found: error
 
   freebsd:
@@ -137,16 +278,22 @@ jobs:
             go build -buildvcs=false -tags production -trimpath -o bin/MAImg .
             cp LICENSE THIRD_PARTY_NOTICES.txt bin/
             tar -C bin -czf bin/MAImg-freebsd-amd64.tar.gz MAImg LICENSE THIRD_PARTY_NOTICES.txt
+            sh packaging/freebsd/build-pkg.sh bin/MAImg bin
+            pkg install -y ./bin/*.pkg
+            test -x /usr/local/bin/maiimg
+            pkg delete -y maiimg
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: MAImg-freebsd-amd64
-          path: bin/MAImg-freebsd-amd64.tar.gz
+          path: |
+            bin/MAImg-freebsd-amd64.tar.gz
+            bin/*.pkg
           if-no-files-found: error
 
   release:
     name: Publish GitHub release
     if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
-    needs: [desktop, arch, freebsd]
+    needs: [desktop, macos-dmg, rpm, arch, freebsd]
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -167,15 +314,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download "$GITHUB_RUN_ID" --pattern 'MAImg-*' --dir artifacts
-          mkdir release
-          cp artifacts/MAImg-linux-amd64/*.deb release/
-          chmod +x artifacts/MAImg-linux-amd64/MAImg
-          tar -C artifacts/MAImg-linux-amd64 -czf release/MAImg-linux-amd64.tar.gz MAImg LICENSE THIRD_PARTY_NOTICES.txt
-          (cd artifacts/MAImg-windows-amd64 && zip -q ../../release/MAImg-windows-amd64.zip MAImg.exe LICENSE THIRD_PARTY_NOTICES.txt)
-          cp artifacts/MAImg-macos-arm64/MAImg.app.zip release/MAImg-macos-arm64.zip
-          cp artifacts/MAImg-macos-amd64/MAImg.app.zip release/MAImg-macos-amd64.zip
-          cp artifacts/MAImg-arch-amd64/*.tar.gz artifacts/MAImg-freebsd-amd64/*.tar.gz release/
-          (cd release && sha256sum * > SHA256SUMS.txt)
+          bash packaging/collect-release.sh artifacts release
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

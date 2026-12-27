@@ -7,7 +7,7 @@ body:
     attributes:
       label: MAImg version
       description: Open About in MAImg to find the version.
-      placeholder: "0.1.0"
+      placeholder: "0.1.1"
     validations:
       required: true
   - type: input
@@ -17,6 +17,12 @@ body:
       placeholder: "Zorin OS 18.2, x86-64"
     validations:
       required: true
+  - type: input
+    id: package
+    attributes:
+      label: Installation package
+      description: If the issue affects installation or updates, include the exact download filename and the versions involved.
+      placeholder: "Example: Debian .deb, AppImage, or Windows setup .exe"
   - type: textarea
     id: reproduce
     attributes:

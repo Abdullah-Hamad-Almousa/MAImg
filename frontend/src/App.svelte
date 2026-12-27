@@ -1,13 +1,14 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import versionFile from '../../VERSION?raw';
-  import { bridge, type Info, type Rect, type Shape } from './bridge';
+  import { bridge, type Info, type Rect, type Shape, type Update } from './bridge';
 
   type Overlay = Shape & { kind: 'Square' | 'Rectangle' };
   type Edit = { crop: Rect; shapes: Overlay[]; active: number };
   type GeometryField = keyof Rect;
   type Edge = 'left' | 'right' | 'top' | 'bottom';
   const website = 'https://www.modelai.website/';
+  const featureRequest = 'https://github.com/Abdullah-Hamad-Almousa/MAImg/issues/new?template=feature_request.yml';
   const version = versionFile.trim();
   const edges: { field: Edge; label: string }[] = [
     { field: 'left', label: 'Left' },
@@ -48,6 +49,10 @@
   let status = $state('');
   let aboutDialog = $state<HTMLDialogElement>();
   let aboutError = $state('');
+  let checkingUpdates = $state(false);
+  let update = $state<Update>();
+  let updateError = $state('');
+  let download = $state('');
   let playing = $state(false);
   let timer: ReturnType<typeof setTimeout>;
   let request = 0;
@@ -330,6 +335,43 @@
     }
   }
 
+  async function openFeatureRequest(event: MouseEvent) {
+    event.preventDefault();
+    aboutError = '';
+    try {
+      await bridge().openFeatureRequest();
+    } catch {
+      aboutError = 'Could not open the GitHub feature request form in your browser.';
+    }
+  }
+
+  async function checkForUpdates() {
+    checkingUpdates = true;
+    update = undefined;
+    updateError = '';
+    download = '';
+    try {
+      update = await bridge().checkForUpdates();
+      if (update.status === 'available' && update.downloads.length === 1) {
+        download = update.downloads[0];
+      }
+    } catch (error) {
+      updateError = error instanceof Error ? error.message : typeof error === 'string' ? error : 'Could not check for updates. Try again later.';
+    } finally {
+      checkingUpdates = false;
+    }
+  }
+
+  async function openRelease(asset?: string) {
+    updateError = '';
+    try {
+      const tag = update?.status === 'available' ? update.tag : undefined;
+      await bridge().openRelease({ tag, asset });
+    } catch {
+      updateError = 'Could not open the GitHub release in your browser.';
+    }
+  }
+
   function keys(event: KeyboardEvent) {
     if (aboutDialog?.open) return;
     const key = event.key.toLowerCase();
@@ -378,8 +420,38 @@
   <p class="about-version">Version {version}</p>
   <p>Crop animated GIFs, PNGs, and JPEGs with exact pixel controls. Use solid covers to hide details across every GIF frame.</p>
   <p>MAImg works offline and saves your edits to a new copy.</p>
-  <a class="website-link" href={website} onclick={openWebsite}>www.modelai.website <span aria-hidden="true">↗</span></a>
+  <div class="about-links">
+    <a href={website} onclick={openWebsite}>www.modelai.website <span aria-hidden="true">↗</span></a>
+    <a href={featureRequest} onclick={openFeatureRequest}>Recommend a feature <span aria-hidden="true">↗</span></a>
+  </div>
   {#if aboutError}<p class="about-error" role="alert">{aboutError}</p>{/if}
+  <div class="about-updates">
+    <button onclick={checkForUpdates} disabled={checkingUpdates}>Check for updates</button>
+    <div role="status">
+      {#if checkingUpdates}
+        <p>Checking GitHub for updates…</p>
+      {:else if update?.status === 'current'}
+        <p>MAImg is up to date.</p>
+      {:else if update?.status === 'no-release'}
+        <p>There is no published stable release on GitHub yet.</p>
+      {:else if update?.status === 'available'}
+        <p>MAImg {update.tag} is available.</p>
+        {#if update.downloads.length === 0}<p>There is no download for this platform.</p>{/if}
+      {/if}
+    </div>
+    {#if update?.status === 'available' && update.downloads.length > 0}
+      <label class="update-download">
+        Package
+        <select bind:value={download}>
+          <option value="" disabled>Choose a package</option>
+          {#each update.downloads as asset (asset)}<option value={asset}>{asset}</option>{/each}
+        </select>
+      </label>
+      <button onclick={() => openRelease(download)} disabled={!download}>Download from GitHub <span aria-hidden="true">↗</span></button>
+    {/if}
+    <button onclick={() => openRelease()}>{update?.status === 'available' ? 'Release notes' : 'View GitHub releases'} <span aria-hidden="true">↗</span></button>
+    {#if updateError}<p class="about-error" role="alert">{updateError}</p>{/if}
+  </div>
   <div class="about-actions"><button onclick={() => aboutDialog?.close()}>Close</button></div>
 </dialog>
 

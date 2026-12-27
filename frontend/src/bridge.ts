@@ -9,9 +9,15 @@ export interface Info {
   delays: number[];
   loopCount: number;
 }
+export type Update =
+  | { status: 'no-release' | 'current' }
+  | { status: 'available'; tag: string; downloads: string[] };
 interface Bridge {
   open(): Promise<Info | null>;
   openWebsite(): Promise<void>;
+  openFeatureRequest(): Promise<void>;
+  checkForUpdates(): Promise<Update>;
+  openRelease(link: { tag?: string; asset?: string }): Promise<void>;
   preview(frame: number): Promise<string>;
   exportImage(options: { crop: Rect; shapes: Shape[] }): Promise<boolean>;
   cancelExport?(): Promise<void>;

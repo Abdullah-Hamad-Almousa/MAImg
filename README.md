@@ -8,6 +8,10 @@ MAImg is an offline desktop editor for cropping animated GIFs and covering detai
 
 Open **About** in the toolbar for app information and the [ModelAI website](https://www.modelai.website/).
 
+Choose **Check for updates** in **About** to compare your installed version with the latest stable GitHub release. When an update is available, you can open the release notes or download a package in your browser. On Linux, choose the format you use to install MAImg. The editor works offline, and checks run when requested.
+
+Choose **Recommend a feature** in **About** to open the feature request form in your browser.
+
 Set **Left**, **Right**, **Top**, and **Bottom** under **Crop edges (px)**. Each value measures from the original image edge. For example, **Right** at `5` trims five columns from each frame. Enter `0` to reset that edge. Press Enter or Tab to apply a typed value.
 
 Add a square or rectangle and choose its **Fill color** to cover pixels in every frame. Enter its exact width, height, X, or Y in pixels, or move it with the directional controls. X and Y measure from the image's top-left corner. With the preview focused, arrow keys move the cover, Shift moves it by 10 pixels, and Delete removes it. The dashed selection guide appears only in the editor. Use playback or step through frames to check coverage on moving details.
@@ -44,13 +48,23 @@ npm run check --prefix frontend
 
 ## Builds on GitHub
 
-A push runs the GitHub Actions build on Ubuntu, Windows, macOS, Arch Linux, and FreeBSD. Successful jobs upload a Debian package, a Windows executable, macOS app bundles, and Arch Linux and FreeBSD binary archives. Download them from the workflow run under **Actions**.
+A push runs the GitHub Actions build and uploads packages for testing under **Actions**. Published builds are listed under [GitHub Releases](https://github.com/Abdullah-Hamad-Almousa/MAImg/releases).
 
-To publish a GitHub release, update [VERSION](VERSION), commit the changes, and push a matching version tag. For version 0.1.0:
+| Platform | Release packages |
+| --- | --- |
+| Windows | NSIS setup `.exe` and portable `.zip` for x64 and ARM64 |
+| macOS | Universal `.dmg` for Intel and Apple Silicon, plus separate app ZIPs |
+| Linux | AppImage, Debian `.deb`, Fedora `.rpm`, Flatpak, and `.tar.gz` for x64 and ARM64 |
+| Arch Linux | `.pkg.tar.zst` for Arch Linux x86-64 and Arch Linux ARM (AArch64), plus the existing x86-64 tarball |
+| FreeBSD | `.pkg` and `.tar.gz` for FreeBSD 15.1 amd64 |
+
+The Debian build uses Ubuntu 24.04 as its baseline. The Fedora RPM uses Fedora 44. Flatpak bundles require the GNOME 50 runtime. When using the Flatpak, save exports in Pictures or Downloads. macOS disk images built without Apple Developer ID credentials carry an ad hoc app signature and have no notarization ticket.
+
+To publish a GitHub release, update [VERSION](VERSION), commit the changes, and push a matching version tag. For version 0.1.1:
 
 ```sh
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.1.1
+git push origin v0.1.1
 ```
 
 After every platform build succeeds, the workflow publishes a GitHub release containing the packages and SHA-256 checksums. The tag must match `VERSION`. Website downloads are managed separately.

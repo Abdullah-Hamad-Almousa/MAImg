@@ -54,7 +54,12 @@ button.primary:not(:disabled):hover { background: #9cf4d9; }
 .about p { margin: 10px 0 0; color: var(--muted); line-height: 1.55; }
 .about .about-version { margin-top: 4px; font-size: 12px; }
 .about .about-error { color: #ffc2b8; }
-.website-link { display: inline-block; margin-top: 16px; color: var(--mint); text-underline-offset: 3px; }
+.about-links { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; }
+.about-links a { color: var(--mint); text-underline-offset: 3px; }
+.about-updates { display: grid; justify-items: start; gap: 8px; margin-top: 16px; }
+.about-updates p { margin: 0; }
+.update-download { display: grid; gap: 4px; width: 100%; min-width: 0; }
+.update-download select { width: 100%; }
 .about-actions { display: flex; justify-content: flex-end; margin-top: 20px; }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 320px; height: calc(100vh - 56px); }
 .preview { display: grid; grid-template-rows: minmax(0, 1fr) 36px; min-width: 0; overflow: hidden; }

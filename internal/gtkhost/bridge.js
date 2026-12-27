@@ -8,6 +8,9 @@
   window.maiimg = Object.freeze({
     open: () => call('open'),
     openWebsite: () => call('openWebsite'),
+    openFeatureRequest: () => call('openFeatureRequest'),
+    checkForUpdates: () => call('checkForUpdates'),
+    openRelease: (link) => call('openRelease', link),
     preview: (frame) => call('preview', frame),
     exportImage: (options) => call('exportImage', options),
     cancelExport: () => call('cancelExport'),

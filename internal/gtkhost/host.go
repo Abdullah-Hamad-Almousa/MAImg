@@ -39,12 +39,12 @@ type host struct {
 	workers sync.WaitGroup
 }
 
-func Run(assets fs.FS) error {
+func Run(assets fs.FS, version string) error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	ctx, cancel := context.WithCancel(context.Background())
 	h := &host{assets: assets, ctx: ctx}
-	h.service = desktop.NewService(h)
+	h.service = desktop.NewService(h, version)
 	handle := cgo.NewHandle(h)
 	defer handle.Delete()
 	h.native = (*C.MaiImgHost)(C.calloc(1, C.size_t(C.sizeof_MaiImgHost)))
@@ -131,6 +131,16 @@ func (h *host) dispatch(raw string) (any, error) {
 		return h.service.Open()
 	case "openWebsite":
 		return nil, h.service.OpenWebsite()
+	case "openFeatureRequest":
+		return nil, h.service.OpenFeatureRequest()
+	case "checkForUpdates":
+		return h.service.CheckForUpdates(h.ctx)
+	case "openRelease":
+		var link desktop.ReleaseLink
+		if err := json.Unmarshal(request.Argument, &link); err != nil {
+			return nil, errors.New("Invalid release link.")
+		}
+		return nil, h.service.OpenRelease(link)
 	case "preview":
 		var frame int
 		if err := json.Unmarshal(request.Argument, &frame); err != nil {

@@ -15,6 +15,7 @@ import (
 
 const ContentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 const websiteURL = "https://www.modelai.website/"
+const featureRequestURL = "https://github.com/" + releaseRepository + "/issues/new?template=feature_request.yml"
 
 type Host interface {
 	OpenImage() (string, error)
@@ -29,6 +30,7 @@ type ImageInfo struct {
 
 type Service struct {
 	host    Host
+	version string
 	edit    sync.Mutex
 	mu      sync.RWMutex
 	doc     *imaging.Document
@@ -37,12 +39,16 @@ type Service struct {
 	preview atomic.Bool
 }
 
-func NewService(host Host) *Service {
-	return &Service{host: host}
+func NewService(host Host, version string) *Service {
+	return &Service{host: host, version: version}
 }
 
 func (s *Service) OpenWebsite() error {
 	return s.host.OpenURL(websiteURL)
+}
+
+func (s *Service) OpenFeatureRequest() error {
+	return s.host.OpenURL(featureRequestURL)
 }
 
 func (s *Service) Open() (*ImageInfo, error) {

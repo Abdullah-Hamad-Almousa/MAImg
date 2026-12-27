@@ -8,6 +8,6 @@ import (
 	"modelai.website/maiimg/internal/gtkhost"
 )
 
-func run(assets fs.FS) error {
-	return gtkhost.Run(assets)
+func run(assets fs.FS, version string) error {
+	return gtkhost.Run(assets, version)
 }
