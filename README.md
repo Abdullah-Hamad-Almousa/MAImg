@@ -4,7 +4,18 @@
 [![Build status](https://github.com/Abdullah-Hamad-Almousa/MAImg/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/Abdullah-Hamad-Almousa/MAImg/actions/workflows/build.yml)
 [![Downloads](https://img.shields.io/github/downloads/Abdullah-Hamad-Almousa/MAImg/total)](https://github.com/Abdullah-Hamad-Almousa/MAImg/releases)
 
-MAImg is an offline desktop editor for cropping animated GIFs and covering details. It also opens JPEG and PNG files. Images are processed locally.
+MAImg is a free offline desktop editor for pixel-exact cropping and permanent redaction of animated GIFs, PNGs, and JPEGs. It processes images locally and removes cropped or covered pixels from the exported copy.
+
+**Platforms** Windows, macOS, Linux, and FreeBSD.
+
+- Set crop edges or position solid rectangular covers using exact pixel values.
+- Apply the same crop and redaction across every animation frame.
+- Play the GIF or step through individual frames to check that a cover stays over moving details.
+- Export a separate copy in the source format. GIF exports preserve frame delays and loop settings.
+
+[MAImg on ModelAI](https://www.modelai.website/apps/maimg/) · [Latest release](https://github.com/Abdullah-Hamad-Almousa/MAImg/releases/latest)
+
+MAImg is all rights reserved. See [LICENSE](LICENSE) for terms.
 
 Open **About** in the toolbar for app information and the [ModelAI website](https://www.modelai.website/).
 
