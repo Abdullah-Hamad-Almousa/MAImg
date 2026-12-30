@@ -50,7 +50,28 @@ if [[ -n "$sign_identity" ]]; then
   xcrun stapler staple "$image"
   xcrun stapler validate "$image"
 fi
-# The runner can briefly hold the new image open after creation.
+# hdiutil verify needs exclusive access to the image file.
+detach_created_image() {
+  local info="$temp_directory/attached-images.plist"
+  local image_count index attached_path device
+
+  hdiutil info -plist > "$info" || return 1
+  image_count=$(plutil -extract images raw -expect array "$info") || return 1
+  for ((index = 0; index < image_count; index++)); do
+    attached_path=$(plutil -extract "images.$index.image-path" raw -expect string "$info") || return 1
+    if [[ "$attached_path" -ef "$image" ]]; then
+      device=$(plutil -extract "images.$index.system-entities.0.dev-entry" raw -expect string "$info") || return 1
+      if [[ ! "$device" =~ ^/dev/disk[0-9]+$ ]]; then
+        echo "Unexpected disk device for $image: $device" >&2
+        return 1
+      fi
+      echo "Detaching $device to verify $image." >&2
+      hdiutil detach "$device"
+      return $?
+    fi
+  done
+}
+
 for attempt in 1 2 3 4; do
   if verification=$(LC_ALL=C hdiutil verify "$image" 2>&1); then
     printf '%s\n' "$verification"
@@ -59,6 +80,9 @@ for attempt in 1 2 3 4; do
   printf '%s\n' "$verification" >&2
   if [[ $attempt == 4 || "$verification" != *"Resource temporarily unavailable"* ]]; then
     exit 1
+  fi
+  if ! detach_created_image; then
+    echo "Could not check or detach the disk image. Retrying verification." >&2
   fi
   sleep "$((attempt * 2))"
 done
